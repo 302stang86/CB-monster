@@ -210,7 +210,8 @@ window.CreatureSculpt = (() => {
       return { geometry, sample };
     }
 
-    return { cone, ball, add, cut, stain, mesh };
+    const field = (x, y, z) => solids.reduce((d, s) => Math.min(d, s.dist(x, y, z)), 1);
+    return { cone, ball, add, cut, stain, mesh, field };
   }
   return { create, noise, smooth, clamp };
 })();
