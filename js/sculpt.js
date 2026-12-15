@@ -51,7 +51,7 @@ window.CreatureSculpt = (() => {
     const cut = (shape, blend = 0.012) => { cuts.push({ ...shape, blend }); };
     const stain = (shape, color, soft = 0.012, strength = 1) => { stains.push({ ...shape, color, soft, strength }); };
 
-    function mesh(cell, bones, paint, bump = 0) {
+    function mesh(cell, bones, paint, bump = 0, sigma = 0.026) {
       const pad = cell * 4;
       const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const s of solids) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], s.min[i] - pad); hi[i] = Math.max(hi[i], s.max[i] + pad); }
@@ -164,7 +164,7 @@ window.CreatureSculpt = (() => {
         let total = 0;
         color.setRGB(0, 0, 0);
         for (const [s, d] of near) {
-          const w = Math.exp(-(d - dmin) / 0.026);
+          const w = Math.exp(-(d - dmin) / sigma);
           const index = bones.indexOf(s.bone);
           byBone.set(index, Math.max(byBone.get(index) || 0, w));
           const cw = Math.exp(-(d - dmin) / 0.012);

@@ -47,3 +47,10 @@ No model packs are included. Model packs you import keep their own license terms
 ## License
 
 The code written for this project is released under the MIT License (see `LICENSE`). Third-party libraries and fonts keep their own licenses, listed above.
+
+## Upright creatures and motions
+
+Upright creatures use the same skeleton and bone names as
+[Character Studio](https://github.com/302stang86/CB-human), so a game can drive
+both the same way. Their 43 motions come from the Universal Animation Library by
+Quaternius (CC0, https://quaternius.com).
