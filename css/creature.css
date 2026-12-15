@@ -1,0 +1,49 @@
+:root {
+  --bg-deep: #101a1b;
+  --bg-panel: #182527;
+  --bg-card: #243638;
+  --bg-card-hi: #32484a;
+  --text: #f1f5ee;
+  --muted: #b0c4be;
+  --cyan: #8edac1;
+  --lime: #b6e0a0;
+  --yellow: #f9ce8a;
+  --orange: #e28a56;
+  --pink: #f2a87d;
+}
+#side { width: 320px; }
+.brand { padding-bottom: 17px; }
+#tabBody { padding-inline: 17px; }
+#viewport { background: radial-gradient(ellipse at 48% 45%, #395653, #111e22 78%); }
+.float { background: rgba(24, 37, 39, .94); }
+#previewControls { width: auto; max-width: calc(100% - 175px); }
+#stats { min-width: 0; pointer-events: none; }
+#timeline #scrub { flex: 1 1 95px; width: auto; }
+#timeline #timeLbl { display: inline-block; min-width: 7.3ch; }
+#creatureName { width: 100%; background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 900px) {
+  #app { flex-direction: column-reverse; }
+  #side { width: 100%; height: 43%; min-height: 0; border-right: 0; border-top: 1px solid var(--line); }
+  #stageWrap { min-height: 0; }
+  #stats { bottom: 4px; }
+}
+@media (max-width: 430px) {
+  #frameBtns { top: 7px; left: 5px; }
+  #frameBtns .tb { font-size: 12px; padding: 5px; }
+  #previewControls { top: 7px; right: 5px; max-width: calc(100% - 119px); }
+  #toolbar .tb { font-size: 12px; padding: 5px; }
+}
+.inline-check { flex-direction: row; align-items: center; justify-content: space-between; }
+.inline-check input { width: 17px; height: 17px; accent-color: var(--cyan); flex-shrink: 0; }
+@media (max-width: 520px) {
+  #frameBtns { flex-wrap: wrap; width: 112px; justify-content: center; }
+  #previewControls { max-width: calc(100% - 128px); }
+}
+.asset-name { overflow-wrap: anywhere; color: var(--muted); }
+
+.shape-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shape-actions .btn { padding: 8px 10px; }
+.shape-actions .btn:disabled, #timeline button:disabled { opacity: .45; cursor: default; }
+#jointSel[hidden] { display: none; }
+#jointSel { max-width: 160px; }

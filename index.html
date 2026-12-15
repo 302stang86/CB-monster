@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creature Studio</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/studio.css">
+<link rel="stylesheet" href="css/creature.css">
+<script defer src="lib/three.min.js"></script>
+<script defer src="lib/OrbitControls.js"></script>
+<script defer src="lib/GLTFLoader.js"></script>
+<script defer src="lib/GLTFExporter.js"></script>
+<script defer src="js/groom.js"></script>
+<script defer src="js/sculpt.js"></script>
+<script defer src="js/creatures.js"></script>
+<script defer src="js/imported.js"></script>
+<script defer src="js/studio.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><h1 class="brand-main">Creature Studio</h1></div>
+    <p class="created-by" style="margin:-6px 18px 8px;font-size:12px;opacity:.7">Created by Mitchell Peebles</p>
+    <nav id="tabs" aria-label="Creature editor">
+      <button class="tab active" data-tab="species" aria-pressed="true">Species</button>
+      <button class="tab" data-tab="shape" aria-pressed="false">Shape</button>
+      <button class="tab" data-tab="appearance" aria-pressed="false">Color &amp; Gear</button>
+      <button class="tab" data-tab="detail" aria-pressed="false">Fur &amp; Detail</button>
+    </nav>
+    <div id="tabBody"></div>
+  </aside>
+  <main id="stageWrap">
+    <div id="vpWrap">
+      <div id="viewport" aria-label="3D creature preview"></div>
+      <div id="frameBtns" class="float"><button id="frameBtn" class="tb">Frame</button><button id="sideBtn" class="tb">Side</button><button id="frontBtn" class="tb">Front</button><button id="headBtn" class="tb" title="Frame the head">Head</button><button id="turnBtn" class="tb" aria-pressed="false">Turntable</button></div>
+      <div id="previewControls">
+        <div id="toolbar" class="float" aria-label="Preview and file tools">
+          <button id="importBtn" class="tb">Import GLB</button>
+          <button id="saveBtn" class="tb">Save JSON</button>
+          <button id="loadBtn" class="tb">Load JSON</button>
+          <button id="glbBtn" class="tb pri">Export GLB</button>
+        </div>
+      </div>
+      <div id="stats" class="float"></div>
+    </div>
+    <section id="timeline" class="editing" aria-label="Animation preview">
+      <div class="tl-row">
+        <select id="clipSel" aria-label="Animation clip"></select>
+        <button id="playBtn" class="tbtn go">Play</button>
+        <button id="stopBtn" class="tbtn">Stop</button>
+        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Animation time">
+        <span id="timeLbl"></span>
+        <button id="rigBtn" class="tbtn" aria-pressed="false" title="Show skeleton and joint axes">Rig</button>
+        <select id="jointSel" aria-label="Joint to inspect" title="Local axes: X red, Y green, Z blue" hidden></select>
+      </div>
+    </section>
+  </main>
+</div>
+<input id="glbIn" type="file" accept=".glb,model/gltf-binary" hidden>
+<input id="jsonIn" type="file" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+</body>
+</html>
