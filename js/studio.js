@@ -787,7 +787,9 @@
 
 
   // Paint tab: soft brush strokes kept as their own layer over the base colors.
-  const brush = { color: '#c0392b', size: 0.045, soft: 0.7, opacity: 1, mirror: true, erase: false };
+  const brush = { kind: 'Color', color: '#c0392b', size: 0.045, soft: 0.7, opacity: 1, mirror: true, erase: false };
+  const brushKinds = { Color: 0, Mud: 2, Slime: 3, Glow: 4 };
+  const kindColors = { Slime: '#6fd04a', Glow: '#3dffb0' };
   let paintMode = false, stroke = null;
   const paintUi = {};
   const ringMaterial = opacity => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
@@ -834,7 +836,7 @@
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(CreaturePaint.targets(model.root), false)[0];
+    const hit = raycaster.intersectObjects(CreaturePaint.surfaces(model.root), false)[0];
     if (!hit) return null;
     return { p: model.root.worldToLocal(hit.point.clone()), n: hit.face.normal.clone().normalize() };
   }
@@ -855,7 +857,7 @@
   const paintLayer = () => profile.paint || (profile.paint = { stamps: [], strokes: [] });
   function addStamp(p, n) {
     const layer = paintLayer(), radius = brush.size / model.root.scale.x, r4 = v => Math.round(v * 1e4) / 1e4, r2 = v => Math.round(v * 100) / 100;
-    const make = sign => [r4(p.x * sign), r4(p.y), r4(p.z), r2(n.x * sign), r2(n.y), r2(n.z), r4(radius), brush.soft, brush.opacity, brush.color, brush.erase ? 1 : 0];
+    const make = sign => [r4(p.x * sign), r4(p.y), r4(p.z), r2(n.x * sign), r2(n.y), r2(n.z), r4(radius), brush.soft, brush.opacity, brush.color, brush.erase ? 1 : brushKinds[brush.kind]];
     const list = [make(1)];
     if (brush.mirror && Math.abs(p.x) > radius * 0.25) list.push(make(-1));
     for (const stamp of list) {
@@ -934,11 +936,24 @@
   function paintControls() {
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'Drag on the creature to paint. Drag on the background to orbit. Paint sits on top of the base colors, so skin and outfit colors can still change. The pose resets while you paint.';
+    note.textContent = 'Drag on the creature to paint. Drag on the background to orbit. Paint sits on top of the base colors, so skin and outfit colors can still change, and fur takes the paint too. Mud is rough and dirty, slime is glossy, and glow lights up. The pose resets while you paint.';
     settingsTab.append(note);
+    const kind = document.createElement('select');
+    kind.id = 'paintKind';
+    kind.append(...Object.keys(brushKinds).map(name => new Option(name === 'Color' ? 'Color paint' : name === 'Mud' ? 'Mud and dirt' : name === 'Slime' ? 'Slime and gloss' : 'Glow', name, false, name === brush.kind)));
+    control('Brush type', kind);
     const color = Object.assign(document.createElement('input'), { type: 'color', value: brush.color, id: 'paintColor' });
     color.addEventListener('input', () => { brush.color = color.value; if (brush.erase) { brush.erase = false; paintUi.erase.checked = false; } });
     control('Paint color', color);
+    const syncKind = () => { color.disabled = brush.kind === 'Mud'; color.parentElement.style.opacity = color.disabled ? 0.4 : 1; };
+    kind.addEventListener('change', () => {
+      brush.kind = kind.value;
+      brush.erase = false;
+      if (paintUi.erase) paintUi.erase.checked = false;
+      if (kindColors[brush.kind]) { brush.color = kindColors[brush.kind]; color.value = brush.color; }
+      syncKind();
+    });
+    syncKind();
     const range = (id, label, min, max, step, key, show, scale = 1) => {
       const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: brush[key] / scale, id });
       const out = document.createElement('b');

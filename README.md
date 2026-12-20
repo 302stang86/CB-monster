@@ -74,7 +74,9 @@ Extra arms and tentacles move through the baked clips, so they animate in the vi
 
 Upright species have a Paint tab with a 3D brush. Drag on the creature to paint, and drag on the background to orbit. A ring on the surface shows the brush radius and edge softness. While you paint, the creature holds its rest pose.
 
+- Brush types: Color paint, Mud and dirt (rough, noisy brown), Slime and gloss (tinted and shiny) and Glow (the painted color lights up). Painting plain color over an effect removes the effect.
+- Fur takes the paint too. Strands follow the body's paint layer and keep their shading.
 - Controls: paint color, brush radius, edge softness, opacity, Mirror (X-axis symmetry), Eraser, Undo stroke and Clear all paint.
 - Strokes are stored as soft round stamps in body space and blended over the base colors. Changing the base, accent or other colors never loses the paint, and the paint is rebuilt whenever the shape changes.
-- The layer is saved with the profile (browser storage and Save JSON). Export GLB bakes it into the vertex colors.
+- The layer is saved with the profile (browser storage and Save JSON). Export GLB bakes the colors into the vertex colors and adds the gloss and glow amounts as custom `_GLOSS` and `_GLOW` vertex attributes. Other apps show the color but ignore those two, so in them mud, slime and glow look like plain color.
 - The body has no UV map, so paint is stored per vertex and there is no PNG texture. Fine detail is limited by mesh density, so use a brush radius of about 0.6 in (0.015 m) or larger.

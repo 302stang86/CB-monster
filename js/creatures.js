@@ -260,9 +260,23 @@ window.CreatureModels = (() => {
   const tone = (hex, k) => new Color(hex).multiplyScalar(k);
   const mixed = (a, b, t) => new Color(a).lerp(new Color(b), t);
 
+  // Painted gloss (slime), mud and glow arrive as per-vertex channels and drive roughness and emission.
+  function paintEffects(material) {
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float gloss;\nattribute float glow;\nvarying float vGloss;\nvarying float vGlow;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;\nvGlow = glow;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vGloss;\nvarying float vGlow;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.06, clamp(vGloss, 0.0, 1.0));\nroughnessFactor = mix(roughnessFactor, 1.0, clamp(-vGloss, 0.0, 1.0));')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.8;');
+    };
+    material.customProgramCacheKey = () => 'creature-paint-effects';
+  }
+
   function materials(profile, s) {
     const make = (extra = {}) => new MeshStandardMaterial({ vertexColors: true, roughness: profile.roughness, ...extra });
-    return {
+    const result = {
       coat: make({ skinning: true }),
       fur: make({ skinning: true, side: THREE.DoubleSide, roughness: Math.max(0.62, profile.roughness) }),
       wet: make({ roughness: 0.34 }),
@@ -274,6 +288,8 @@ window.CreatureModels = (() => {
       metal: make({ roughness: 0.32, metalness: 0.85 }),
       glow: make({ roughness: 0.3, emissive: linear(profile.eyes), emissiveIntensity: 1.1 })
     };
+    if (s.biped) { paintEffects(result.coat); paintEffects(result.fur); }
+    return result;
   }
 
   // Every rigid part carries vertex colors so one material serves many tones.
@@ -449,10 +465,12 @@ window.CreatureModels = (() => {
   }
 
   function groom(mesh, m, p, bones, locate, comb, count) {
-    CreatureGroom.build(mesh, m.fur, p, 'torso', 37, {
+    const fur = CreatureGroom.build(mesh, m.fur, p, 'torso', 37, {
       count, scale: 1, tipScale: 0.55, direction: comb, color() {},
       region(influence, point) { return locate(bones[influence[0][0]], point); }
     });
+    // Painting colors the coat too: the strands follow the body's paint layer.
+    if (fur) fur.userData.paintFollow = true;
   }
 
   // Four-legged presets are built from their species anatomy in animals.js.
