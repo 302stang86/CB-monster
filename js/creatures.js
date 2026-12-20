@@ -146,6 +146,12 @@ window.CreatureModels = (() => {
     eyeGlow: flag('Head and face', 'Glowing eyes', false, p => p.eyeCount > 0),
     earStyle: choice('Head and face', 'Ear style', ['Species default', 'None', 'Pointed', 'Leaf', 'Round', 'Long drooping', 'Folded'], 'Species default'),
     earHeight: level('Head and face', 'Ear height', -1, 1, 0, p => p.earStyle !== 'None'),
+    hornCount: count('Head and face', 'Head horns', 0, 6, 0),
+    hornStyle: choice('Head and face', 'Horn style', ['Straight', 'Swept back', 'Ram curl'], 'Swept back', p => p.hornCount > 0),
+    hornSize: level('Head and face', 'Horn size', 0.4, 2.5, 1, p => p.hornCount > 0),
+    headCrest: choice('Head and face', 'Head crest', ['None', 'Ridge', 'Frill'], 'None'),
+    antennae: count('Head and face', 'Antennae', 0, 4, 0),
+    antennaLength: level('Head and face', 'Antenna length', 0.4, 2.5, 1, p => p.antennae > 0),
 
     toes: count('Legs and feet', 'Toes per foot', 0, 6, 4, p => p.footStyle !== 'Hoof'),
     toeLength: level('Legs and feet', 'Toe length', 0.5, 3, 1, p => p.footStyle !== 'Hoof'),
@@ -161,6 +167,9 @@ window.CreatureModels = (() => {
     elbowSpikeSize: level('Spikes and plates', 'Elbow spike size', 0.3, 3, 1, p => p.elbowSpikes > 0),
     spikeStyle: choice('Spikes and plates', 'Spike style', ['Spikes', 'Plates'], 'Spikes'),
     spikeSweep: level('Spikes and plates', 'Spike sweep', 0, 1.6, 1),
+
+    chestRibs: count('Skin and body', 'Chest rib ridges', 0, 6, 0),
+    glowPatches: count('Skin and body', 'Glowing patches', 0, 16, 0),
 
     tailStyle: choice('Tail', 'Tail style', ['Species default', 'None', 'Lizard', 'Whip (thin)', 'Furry'], 'Species default')
   };
@@ -193,8 +202,23 @@ window.CreatureModels = (() => {
     next.elbowSpikes = chance(0.7) ? 0 : between(1, 2);
     next.spikeStyle = chance(0.7) ? 'Spikes' : 'Plates';
     next.tailStyle = pick(anatomy.tailStyle.options);
+    next.hornCount = chance(0.6) ? 0 : pick([2, 2, 4, 6]);
+    next.hornStyle = pick(anatomy.hornStyle.options);
+    next.headCrest = chance(0.7) ? 'None' : pick(['Ridge', 'Frill']);
+    next.antennae = chance(0.8) ? 0 : pick([1, 2, 2, 3]);
+    next.chestRibs = chance(0.7) ? 0 : between(2, 5);
+    next.glowPatches = chance(0.7) ? 0 : between(4, 12);
     return next;
   }
+
+  // One-click looks inspired by the reference sheet. They change anatomy and colors, not the species or its proportions.
+  const looks = {
+    'Spiked brute': { colors: ['#7a5a3c', '#3b2a1e', '#d9b34a'], anatomy: { fingersL: 4, fingersR: 4, clawLength: 1.8, spineSpikes: 14, spineRange: 'Neck to hips', spineSpikeSize: 1.3, shoulderBladeSpikes: 3, eyeCount: 2, eyeLayout: 'Wide-set', tailStyle: 'Whip (thin)', toes: 4, toeLength: 1.4 } },
+    'Spined xeno': { colors: ['#6b6e72', '#2a2c30', '#c8d0d8'], anatomy: { headShape: 'Elongated', eyeCount: 0, fingersL: 4, fingersR: 4, fingerLen: 1.5, clawLength: 1.8, spineSpikes: 18, spineRange: 'Head to hips', spineSpikeSize: 1.2, shoulderTopSpikes: 3, elbowSpikes: 1, tailStyle: 'Lizard', earStyle: 'None', headCrest: 'Ridge', chestRibs: 3 } },
+    'Pale stalker': { colors: ['#d8cbbb', '#8d7f72', '#201c18'], anatomy: { armStyleL: 'Spindly', armStyleR: 'Spindly', armLenL: 1.4, armLenR: 1.4, fingersL: 4, fingersR: 4, fingerLen: 1.6, headShape: 'Elongated', eyeCount: 2, eyeLayout: 'Wide-set', earStyle: 'None', tailStyle: 'Whip (thin)', toes: 3, toeLength: 1.8, chestRibs: 4 } },
+    'Blue long-arm': { colors: ['#4a6fb0', '#2a3f70', '#ff2a20'], anatomy: { armStyleL: 'Spindly', armStyleR: 'Spindly', armLenL: 1.5, armLenR: 1.5, fingersL: 3, fingersR: 3, headShape: 'Dome', eyeCount: 2, eyeGlow: true, pupil: 'Slit', earStyle: 'None', chestRibs: 5, glowPatches: 6, tailStyle: 'None' } },
+    'Bulb-head martian': { colors: ['#8a7a68', '#4a3f35', '#e8e0c8'], anatomy: { armStyleL: 'Tentacle', armStyleR: 'Tentacle', armSet: '2 arms', tentacleLength: 1.4, headShape: 'Bulb', eyeCount: 2, eyeLayout: 'Wide-set', eyeSpread: 1.2, earStyle: 'None', toes: 3, tailStyle: 'None', antennae: 2 } }
+  };
 
   function defaults(id) {
     const s = species[id];
@@ -247,7 +271,8 @@ window.CreatureModels = (() => {
       tuft: make({ roughness: 0.9, side: THREE.DoubleSide }),
       horn: make({ roughness: 0.48 }),
       gear: make({ roughness: 0.72, side: THREE.DoubleSide }),
-      metal: make({ roughness: 0.32, metalness: 0.85 })
+      metal: make({ roughness: 0.32, metalness: 0.85 }),
+      glow: make({ roughness: 0.3, emissive: linear(profile.eyes), emissiveIntensity: 1.1 })
     };
   }
 
@@ -569,5 +594,5 @@ window.CreatureModels = (() => {
   const markingsFor = s => naturalAnimal(s) ? ['Natural', 'Solid', 'Saddle', 'Patches', 'Spots'] : ['Natural', 'Solid'];
   const gearFor = s => s.biped ? ['None', 'Bracers', 'Harness'] : ['None', 'Collar'];
   const hasFeatures = s => Boolean(s.tusks || s.antlers || s.horned || s.goatHorns || s.spikes || s.ridge);
-  return { species, ranges, anatomy, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures };
+  return { species, ranges, anatomy, looks, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures };
 })();

@@ -63,6 +63,9 @@ Upright species have an Anatomy section in the Species tab, split into collapsib
 - Hands and feet: zero (0) to five (5) fingers per hand, optional thumb, finger length, claw length, zero (0) to six (6) toes, toe length, and hoof or toed feet.
 - Head and face: head shape (Elongated, Dome, Bulb), zero (0) to eight (8) eyes in several layouts, eye spread and height, pupil shape, glowing eyes, and ear style (None, Pointed, Leaf, Round, Long drooping, Folded) with ear height.
 - Spikes and plates: spine spikes with three ranges, shoulder blade, shoulder top and elbow spikes, spike or plate style, and sweep.
+- More head options: zero (0) to six (6) head horns (Straight, Swept back, Ram curl), a ridge or frill crest, and up to four (4) antennae.
+- Skin and body: chest rib ridges and glowing patches (they use the eye color).
+- Starting looks: a picker with five looks based on the reference sheet. It sets anatomy and colors only, and Undo restores the previous values.
 - Tail: species default, none, lizard, thin whip or furry.
 
 Extra arms and tentacles move through the baked clips, so they animate in the viewer and in exported GLB files. They are not driven by a separate runtime rig.

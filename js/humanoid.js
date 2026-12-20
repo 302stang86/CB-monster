@@ -452,6 +452,37 @@ window.CreatureHumanoid = (() => {
         h * 0.24, h * 0.02, '#3d3027', '#d9c8a5', 0.06);
     }
 
+    // Head horns, crest and antennae sit on the skull top; domed heads lift them.
+    if (p.featuresVisible) {
+      const lift = p.headShape === 'Dome' || p.headShape === 'Bulb' ? h * 0.62 : 0, hs = p.features;
+      const skullUp = V(0, 1, 0);
+      for (let i = 0; i < p.hornCount; i++) {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), sc = p.hornSize * hs, sx = side * h * (0.40 - row * 0.07);
+        const y = h * 0.56 + lift - row * h * 0.05, z = -h * 0.10 - row * h * 0.30;
+        const pts = p.hornStyle === 'Straight' ? [[sx, y, z], [sx * 1.12, y + h * 0.40 * sc, z], [sx * 1.25, y + h * 0.95 * sc, z - h * 0.05]]
+          : p.hornStyle === 'Ram curl' ? [[sx, y, z], [sx * 1.9, y + h * 0.10 * sc, z - h * 0.25 * sc], [sx * 2.1, y - h * 0.30 * sc, z + h * 0.05], [sx * 1.5, y - h * 0.45 * sc, z + h * 0.30 * sc]]
+          : [[sx, y, z], [sx * 1.15, y + h * 0.35 * sc, z - h * 0.15 * sc], [sx * 1.25, y + h * 0.62 * sc, z - h * 0.55 * sc], [sx * 1.2, y + h * 0.60 * sc, z - h * 0.95 * sc]];
+        taper(head, m.horn, pts, h * 0.11 * Math.min(1.6, sc), h * 0.012, '#3d3027', '#d9c8a5', 0.05);
+      }
+      if (p.headCrest === 'Ridge') for (let i = 0; i < 7; i++) {
+        const t = i / 6, z = h * 0.40 - t * h * 1.05, y = h * 0.58 + lift - Math.abs(t - 0.4) * h * 0.12, len = h * (0.50 - t * 0.14) * hs;
+        taper(head, m.horn, [[0, y - h * 0.06, z], [0, y + len * 0.5, z - len * 0.12], [0, y + len, z - len * 0.45]], h * 0.085, 0.003, '#242022', '#8c7d68');
+      } else if (p.headCrest === 'Frill') for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+        const spread = 0.35 + k * 0.42, len = h * (1.6 - k * 0.2) * hs;
+        const geometry = new THREE.ConeGeometry(h * 0.15, len, 4, 1);
+        geometry.translate(0, len / 2, 0);
+        geometry.scale(0.30, 1, 1);
+        const fin = part(head, geometry, m.horn, (c, v) => c.set('#3a2a30').lerp(new Color(p.accent), clamp(v.y / len, 0, 1)), [side * h * 0.22, h * 0.25 + lift * 0.6, -h * 0.40]);
+        fin.quaternion.setFromUnitVectors(skullUp, V(side * Math.sin(spread), 0.45 + 0.1 * k, -Math.cos(spread) * 0.7).normalize());
+      }
+      for (let i = 0; i < p.antennae; i++) {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), L = h * 0.9 * p.antennaLength * hs;
+        const sx = side * h * (0.22 + row * 0.10), y = h * 0.58 + lift, z = h * (0.18 - row * 0.28);
+        taper(head, m.horn, [[sx, y, z], [sx * 1.5, y + L * 0.5, z + L * 0.15], [sx * 2.4, y + L * 0.85, z + L * 0.10 - row * L * 0.2], [sx * 3.0, y + L * 0.95, z + L * 0.25]],
+          h * 0.05, h * 0.02, '#2b2426', '#6d5a4b');
+      }
+    }
+
     for (const sd of ['L', 'R']) {
       const o = IDX[sd], foot = bones[o.ft];
       if (footKind === 'hoof') {
@@ -502,6 +533,26 @@ window.CreatureHumanoid = (() => {
     };
     const boneAtHeight = y => y >= J[4].y ? head : y >= J[3].y ? neckBone : y >= J[2].y ? chestBone : y >= J[1].y ? spine : hips;
 
+    if (p.chestRibs > 0) for (let i = 0; i < p.chestRibs; i++) {
+      const y = chest + H * 0.052 - i * H * 0.026, a = w * 0.46, pts = [];
+      for (let k = 0; k < 7; k++) {
+        const x = -a + 2 * a * k / 6, surface = hit(V(x, y - Math.abs(x) * 0.06, w * 2.6), V(0, 0, -1), w * 2.6);
+        if (!surface) continue;
+        pts.push([...surface.addScaledVector(normalAt(surface), H * 0.003).toArray()]);
+      }
+      if (pts.length > 3) taper(onChest, m.horn, pts, H * 0.0085, H * 0.0070, '#' + tone(p.primary, 1.18).getHexString(), '#' + tone(p.primary, 1.0).getHexString());
+    }
+    if (p.glowPatches > 0) for (let i = 0; i < p.glowPatches; i++) {
+      const r1 = Math.abs(Math.sin(i * 12.9898 + 1.7) * 43758.5453) % 1, r2 = Math.abs(Math.sin(i * 78.233 + 4.1) * 24634.6345) % 1;
+      const y = hip + H * 0.03 + (shoulderY - hip - H * 0.03) * r1, x = (r2 - 0.5) * w * 1.1, front = i % 3 !== 2;
+      const surface = hit(V(x, y, front ? w * 2.6 : -w * 2.6), V(0, 0, front ? -1 : 1), w * 2.6);
+      if (!surface) continue;
+      const dir = normalAt(surface), r = H * (0.010 + 0.007 * ((i * 7) % 4) / 3);
+      const dot = part(onBone(boneAtHeight(y)), new THREE.SphereGeometry(r, 12, 8), m.glow, (c, v) => c.set(p.eyes).lerp(new Color('#ffffff'), 0.25), [surface.x, surface.y, surface.z]);
+      dot.scale.set(1, 1, 0.35);
+      dot.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
+      dot.position.addScaledVector(dir, -r * 0.1);
+    }
     if (p.featuresVisible && p.spineSpikes > 0) {
       const n = p.spineSpikes, sweep = p.spikeSweep, range = p.spineRange;
       const top = range === 'Head to hips' ? J[4].y + h * 0.55 : range === 'Neck to hips' ? J[3].y + H * 0.045 * p.neck : chest + H * 0.11;

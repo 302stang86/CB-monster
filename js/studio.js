@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { species, ranges, anatomy, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures } = CreatureModels;
+  const { species, ranges, anatomy, looks, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures } = CreatureModels;
   const groom = CreatureGroom;
   const importedEditor = ImportedCreatures;
   const $ = id => document.getElementById(id);
@@ -470,7 +470,23 @@
     const actions = document.createElement('div');
     actions.className = 'shape-actions';
     actions.append(randomize, undo, reset);
-    settingsTab.append(actions);
+    const lookRow = document.createElement('label');
+    lookRow.className = 'control';
+    lookRow.textContent = 'Starting look ';
+    const lookSelect = document.createElement('select');
+    lookSelect.id = 'anatomyLook';
+    lookSelect.append(new Option('Pick a look...', ''), ...Object.keys(looks).map(name => new Option(name, name)));
+    lookSelect.onchange = () => {
+      const look = looks[lookSelect.value];
+      if (!look) return;
+      const fresh = defaults(profile.species);
+      const base = Object.fromEntries(Object.keys(anatomy).map(field => [field, fresh[field]]));
+      beforeAnatomy = { ...Object.fromEntries(Object.keys(anatomy).map(field => [field, profile[field]])), primary: profile.primary, accent: profile.accent, eyes: profile.eyes };
+      const [primary, accent, eyes] = look.colors;
+      applyAnatomy({ ...profile, ...base, ...look.anatomy, primary, accent, eyes }, 'undoAnatomy');
+    };
+    lookRow.append(lookSelect);
+    settingsTab.append(actions, lookRow);
     linkedInputs.clear();
     let group = null;
     for (const [field, spec] of Object.entries(anatomy)) {
