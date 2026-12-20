@@ -96,19 +96,111 @@ window.CreatureModels = (() => {
     hands: [0.6, 1.6, 'Hand size', 'Limbs', 'biped'], paws: [0.6, 1.6, 'Paw, hoof or foot size', 'Limbs'],
     tail: [0.3, 2, 'Tail length', 'Tail', 'tail'], tailWidth: [0.5, 1.9, 'Tail thickness', 'Tail', 'tail']
   };
-  function applies(field, s) {
+  function applies(field, s, profile) {
     const who = ranges[field][4];
     if (who === 'biped') return Boolean(s.biped);
     if (who === 'muzzle') return !s.biped || Boolean(s.muzzleForm || s.horned);
-    if (who === 'tail') return !s.biped || Boolean(s.tailForm);
+    if (who === 'tail') {
+      if (!s.biped) return true;
+      const style = profile?.tailStyle;
+      return style && style !== 'Species default' ? style !== 'None' : Boolean(s.tailForm);
+    }
     if (who === 'features') return hasFeatures(s);
     return true;
+  }
+
+  // Upright-monster anatomy: choices, counts and sliders that go beyond the size sliders.
+  // Each entry names its group and label. def may depend on the species; show decides when the control appears.
+  const ARM_STYLES = ['Humanoid', 'Spindly', 'Tentacle', 'Scythe'];
+  const choice = (group, label, options, def, show) => ({ type: 'choice', group, label, options, def, show });
+  const count = (group, label, min, max, def, show) => ({ type: 'count', group, label, min, max, def, show });
+  const level = (group, label, min, max, def, show) => ({ type: 'slider', group, label, min, max, def, show });
+  const flag = (group, label, def, show) => ({ type: 'toggle', group, label, def, show });
+  const extraArms = p => p.armSet !== '2 arms';
+  const anyTentacle = p => [p.armStyleL, p.armStyleR, extraArms(p) && p.armStyleExtra !== 'Same as above' ? p.armStyleExtra : null].includes('Tentacle');
+  const anatomy = {
+    armSet: choice('Arms', 'Number of arms', ['2 arms', '4 arms', '6 arms'], '2 arms'),
+    linkArms: flag('Arms', 'Link left and right arms', false),
+    armStyleL: choice('Arms', 'Left arm style', ARM_STYLES, 'Humanoid'),
+    armStyleR: choice('Arms', 'Right arm style', ARM_STYLES, 'Humanoid'),
+    armLenL: level('Arms', 'Left arm length', 0.5, 2.2, 1), armLenR: level('Arms', 'Right arm length', 0.5, 2.2, 1),
+    armWidthL: level('Arms', 'Left arm thickness', 0.4, 2.2, 1), armWidthR: level('Arms', 'Right arm thickness', 0.4, 2.2, 1),
+    handL: level('Arms', 'Left hand size', 0.4, 2.2, 1), handR: level('Arms', 'Right hand size', 0.4, 2.2, 1),
+    fingersL: count('Arms', 'Left hand fingers', 0, 5, 3), fingersR: count('Arms', 'Right hand fingers', 0, 5, 3),
+    thumbs: flag('Arms', 'Thumbs', true),
+    fingerLen: level('Arms', 'Finger length', 0.5, 2.5, 1),
+    clawLength: level('Arms', 'Claw length', 0.4, 3, 1),
+    tentacleLength: level('Arms', 'Tentacle length', 0.5, 2.5, 1, anyTentacle),
+    tentacleCurl: level('Arms', 'Tentacle curl', 0, 1.8, 1, anyTentacle),
+    armStyleExtra: choice('Arms', 'Extra arm style', ['Same as above', ...ARM_STYLES], 'Same as above', extraArms),
+    extraArmScale: level('Arms', 'Extra arm size', 0.4, 1.3, 0.85, extraArms),
+    extraArmSpread: level('Arms', 'Extra arm spread', 0, 2.2, 1, extraArms),
+    extraArmSpacing: level('Arms', 'Extra arm spacing', 0.6, 1.6, 1, extraArms),
+
+    headShape: choice('Head and face', 'Head shape', ['Species default', 'Elongated', 'Dome', 'Bulb'], 'Species default'),
+    eyeCount: count('Head and face', 'Number of eyes', 0, 8, s => s.singleEye ? 1 : 2),
+    eyeLayout: choice('Head and face', 'Eye arrangement', ['Species default', 'Wide-set', 'Row', 'Column', 'Cluster'], 'Species default', p => p.eyeCount > 0),
+    eyeSpread: level('Head and face', 'Eye spacing', 0.5, 1.8, 1, p => p.eyeCount > 0),
+    eyeHeight: level('Head and face', 'Eye height', -1, 1, 0, p => p.eyeCount > 0),
+    pupil: choice('Head and face', 'Pupil shape', ['Species default', 'Round', 'Slit', 'Wide'], 'Species default', p => p.eyeCount > 0),
+    eyeGlow: flag('Head and face', 'Glowing eyes', false, p => p.eyeCount > 0),
+    earStyle: choice('Head and face', 'Ear style', ['Species default', 'None', 'Pointed', 'Leaf', 'Round', 'Long drooping', 'Folded'], 'Species default'),
+    earHeight: level('Head and face', 'Ear height', -1, 1, 0, p => p.earStyle !== 'None'),
+
+    toes: count('Legs and feet', 'Toes per foot', 0, 6, 4, p => p.footStyle !== 'Hoof'),
+    toeLength: level('Legs and feet', 'Toe length', 0.5, 3, 1, p => p.footStyle !== 'Hoof'),
+    footStyle: choice('Legs and feet', 'Foot style', ['Species default', 'Clawed toes', 'Hoof'], 'Species default'),
+
+    spineSpikes: count('Spikes and plates', 'Back spikes', 0, 30, s => s.spikes ? 6 : 0),
+    spineRange: choice('Spikes and plates', 'Back spike range', ['Upper back', 'Neck to hips', 'Head to hips'], 'Upper back', p => p.spineSpikes > 0),
+    spineSpikeSize: level('Spikes and plates', 'Back spike size', 0.3, 3, 1, p => p.spineSpikes > 0),
+    shoulderBladeSpikes: count('Spikes and plates', 'Shoulder blade spikes', 0, 6, 0),
+    shoulderTopSpikes: count('Spikes and plates', 'Shoulder top spikes', 0, 5, 0),
+    shoulderSpikeSize: level('Spikes and plates', 'Shoulder spike size', 0.3, 3, 1, p => p.shoulderBladeSpikes + p.shoulderTopSpikes > 0),
+    elbowSpikes: count('Spikes and plates', 'Elbow spikes', 0, 3, 0),
+    elbowSpikeSize: level('Spikes and plates', 'Elbow spike size', 0.3, 3, 1, p => p.elbowSpikes > 0),
+    spikeStyle: choice('Spikes and plates', 'Spike style', ['Spikes', 'Plates'], 'Spikes'),
+    spikeSweep: level('Spikes and plates', 'Spike sweep', 0, 1.6, 1),
+
+    tailStyle: choice('Tail', 'Tail style', ['Species default', 'None', 'Lizard', 'Whip (thin)', 'Furry'], 'Species default')
+  };
+  const anatomyDefaults = s => Object.fromEntries(Object.entries(anatomy).map(([key, spec]) =>
+    [key, typeof spec.def === 'function' ? spec.def(s) : spec.def]));
+  const anatomyShows = (key, profile) => !anatomy[key].show || anatomy[key].show(profile);
+
+  // A random but sensible monster: arms, eyes, ears, digits, spikes and tail.
+  function randomizeAnatomy(profile, rng = Math.random) {
+    const next = { ...profile }, s = species[profile.species];
+    const pick = list => list[Math.floor(rng() * list.length)];
+    const between = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    const chance = n => rng() < n;
+    next.armSet = chance(0.45) ? '2 arms' : chance(0.7) ? '4 arms' : '6 arms';
+    next.armStyleL = chance(0.45) ? 'Humanoid' : pick(ARM_STYLES);
+    next.armStyleR = chance(0.7) ? next.armStyleL : pick(ARM_STYLES);
+    next.armStyleExtra = chance(0.5) ? 'Same as above' : pick(ARM_STYLES);
+    next.fingersL = between(2, 5); next.fingersR = chance(0.8) ? next.fingersL : between(2, 5);
+    next.toes = between(2, 5);
+    next.eyeCount = pick([1, 2, 2, 2, 3, 4, 4, 6, 8]);
+    next.eyeLayout = pick(anatomy.eyeLayout.options);
+    next.earStyle = pick(anatomy.earStyle.options);
+    next.headShape = chance(0.5) ? 'Species default' : pick(anatomy.headShape.options);
+    next.eyeGlow = chance(0.25);
+    next.pupil = pick(anatomy.pupil.options);
+    next.spineSpikes = chance(0.4) ? 0 : between(5, 16);
+    next.spineRange = pick(anatomy.spineRange.options);
+    next.shoulderBladeSpikes = chance(0.5) ? 0 : between(2, 4);
+    next.shoulderTopSpikes = chance(0.6) ? 0 : between(1, 3);
+    next.elbowSpikes = chance(0.7) ? 0 : between(1, 2);
+    next.spikeStyle = chance(0.7) ? 'Spikes' : 'Plates';
+    next.tailStyle = pick(anatomy.tailStyle.options);
+    return next;
   }
 
   function defaults(id) {
     const s = species[id];
     return { ...CreatureGroom.defaults, furStyle: CreatureGroom.defaultStyle(s), species: id, name: s.label, primary: s.colors[0], accent: s.colors[1], eyes: s.colors[2],
-      marking: 'Natural', featuresVisible: true, accessory: 'None', ...Object.fromEntries(Object.keys(ranges).map(key => [key, 1])) };
+      marking: 'Natural', featuresVisible: true, accessory: 'None', ...Object.fromEntries(Object.keys(ranges).map(key => [key, 1])),
+      ...(s.biped ? anatomyDefaults(s) : {}) };
   }
 
   function randomizeProportions(profile, rng = Math.random) {
@@ -121,7 +213,7 @@ window.CreatureModels = (() => {
     };
     const result = { ...profile };
     for (const [field, spread] of Object.entries(variation)) {
-      if (!applies(field, spec)) continue;
+      if (!applies(field, spec, profile)) continue;
       const [min, max] = ranges[field];
       const value = Math.round((1 + (rng() * 2 - 1) * spread) * 100) / 100;
       result[field] = Math.min(max, Math.max(min, value));
@@ -150,7 +242,8 @@ window.CreatureModels = (() => {
       coat: make({ skinning: true }),
       fur: make({ skinning: true, side: THREE.DoubleSide, roughness: Math.max(0.62, profile.roughness) }),
       wet: make({ roughness: 0.34 }),
-      eye: make(s.spikes && !s.biped ? { roughness: 0.06, emissive: linear(profile.eyes), emissiveIntensity: 0.35 } : { roughness: 0.06 }),
+      eye: make(s.spikes && !s.biped ? { roughness: 0.06, emissive: linear(profile.eyes), emissiveIntensity: 0.35 }
+        : s.biped && profile.eyeGlow ? { roughness: 0.06, emissive: linear(profile.eyes), emissiveIntensity: 0.75 } : { roughness: 0.06 }),
       tuft: make({ roughness: 0.9, side: THREE.DoubleSide }),
       horn: make({ roughness: 0.48 }),
       gear: make({ roughness: 0.72, side: THREE.DoubleSide }),
@@ -476,5 +569,5 @@ window.CreatureModels = (() => {
   const markingsFor = s => naturalAnimal(s) ? ['Natural', 'Solid', 'Saddle', 'Patches', 'Spots'] : ['Natural', 'Solid'];
   const gearFor = s => s.biped ? ['None', 'Bracers', 'Harness'] : ['None', 'Collar'];
   const hasFeatures = s => Boolean(s.tusks || s.antlers || s.horned || s.goatHorns || s.spikes || s.ridge);
-  return { species, ranges, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures };
+  return { species, ranges, anatomy, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures };
 })();

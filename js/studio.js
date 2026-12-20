@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const { species, ranges, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures } = CreatureModels;
+  const { species, ranges, anatomy, anatomyShows, randomizeAnatomy, applies, quality, defaults, build, randomizeProportions, markingsFor, gearFor, hasFeatures } = CreatureModels;
   const groom = CreatureGroom;
   const importedEditor = ImportedCreatures;
   const $ = id => document.getElementById(id);
@@ -33,6 +33,13 @@
     }
     for (const [field, [min, max]] of Object.entries({ ...ranges, ...groom.ranges })) {
       if (Number.isFinite(source[field])) next[field] = Math.min(max, Math.max(min, source[field]));
+    }
+    if (s.biped) for (const [field, spec] of Object.entries(anatomy)) {
+      const value = source[field];
+      if (spec.type === 'choice' && spec.options.includes(value)) next[field] = value;
+      else if (spec.type === 'count' && Number.isFinite(value)) next[field] = Math.min(spec.max, Math.max(spec.min, Math.round(value)));
+      else if (spec.type === 'slider' && Number.isFinite(value)) next[field] = Math.min(spec.max, Math.max(spec.min, value));
+      else if (spec.type === 'toggle' && typeof value === 'boolean') next[field] = value;
     }
     if (markingsFor(s).includes(source.marking)) next.marking = source.marking;
     if (gearFor(s).includes(source.accessory)) next.accessory = source.accessory;
@@ -290,6 +297,7 @@
     });
   }
 
+  let host = settingsTab;
   function control(name, input, display) {
     const label = document.createElement('label');
     label.className = 'ctl';
@@ -298,7 +306,7 @@
     row.append(name);
     if (display) row.append(display);
     label.append(row, input);
-    settingsTab.append(label);
+    host.append(label);
     return label;
   }
 
@@ -335,6 +343,172 @@
     });
     input.title = 'Double-click to reset';
     control(text, input, number);
+  }
+
+  // Upright monsters: anatomy controls grouped under the species picker.
+  const openGroups = new Set(['Arms']);
+  let beforeAnatomy = null;
+  const linkedInputs = new Map();
+  const partnerOf = field => /[LR]$/.test(field) && anatomy[field.slice(0, -1) + (field.endsWith('L') ? 'R' : 'L')] ? field.slice(0, -1) + (field.endsWith('L') ? 'R' : 'L') : null;
+
+  function setAnatomy(field, value) {
+    beforeAnatomy = null;
+    update(field, value);
+    const twin = profile.linkArms ? partnerOf(field) : null;
+    if (!twin) return;
+    update(twin, value);
+    const shown = linkedInputs.get(twin);
+    if (shown) { shown.input.value = value; shown.number.textContent = shown.format(value); }
+  }
+
+  function anatomySlider(field, spec) {
+    const input = document.createElement('input');
+    const number = document.createElement('b');
+    const whole = spec.type === 'count';
+    const format = value => whole ? String(Math.round(value)) : spec.def === 0 ? (value > 0 ? '+' : '') + value.toFixed(2) : Math.round(value * 100) + '%';
+    Object.assign(input, { type: 'range', min: spec.min, max: spec.max, step: whole ? '1' : '0.01', value: profile[field] });
+    number.textContent = format(profile[field]);
+    const read = () => whole ? Math.round(Number(input.value)) : Number(input.value);
+    input.addEventListener('input', () => {
+      number.textContent = format(read());
+      quality.draft = !imported;
+      setAnatomy(field, read());
+    });
+    input.addEventListener('change', () => {
+      if (!quality.draft) return;
+      quality.draft = false;
+      setAnatomy(field, read());
+      if (whole || anatomy[field] && Object.values(anatomy).some(other => other.show)) refresh(field);
+    });
+    input.addEventListener('dblclick', () => {
+      quality.draft = false;
+      input.value = spec.def;
+      number.textContent = format(spec.def);
+      setAnatomy(field, spec.def);
+    });
+    input.title = 'Double-click to reset';
+    input.id = 'anat-' + field;
+    linkedInputs.set(field, { input, number, format });
+    control(spec.label, input, number);
+  }
+
+  function anatomyChoice(field, spec) {
+    const select = document.createElement('select');
+    for (const option of spec.options) select.add(new Option(option, option, false, profile[field] === option));
+    select.dataset.field = field;
+    select.id = 'anat-' + field;
+    select.addEventListener('change', () => {
+      quality.draft = false;
+      setAnatomy(field, select.value);
+      refresh(field);
+    });
+    control(spec.label, select);
+  }
+
+  function anatomyToggle(field, spec) {
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'checkbox', checked: profile[field], id: 'anat-' + field });
+    input.addEventListener('change', () => {
+      quality.draft = false;
+      update(field, input.checked);
+      if (field === 'linkArms' && input.checked) {
+        for (const other of Object.keys(anatomy)) if (other.endsWith('L') && anatomy[other.slice(0, -1) + 'R']) update(other.slice(0, -1) + 'R', profile[other]);
+      }
+      refresh(field);
+    });
+    control(spec.label, input).classList.add('inline-check');
+  }
+
+  function copyArm(from, to) {
+    quality.draft = false;
+    for (const field of Object.keys(anatomy)) if (field.endsWith(from) && anatomy[field.slice(0, -1) + to]) update(field.slice(0, -1) + to, profile[field]);
+    refresh();
+  }
+
+  function applyAnatomy(next, focusId) {
+    quality.draft = false;
+    pendingFields.clear();
+    profile = next;
+    remember();
+    rebuild();
+    refresh();
+    $(focusId)?.focus();
+  }
+
+  function anatomyControls(s) {
+    const randomize = document.createElement('button');
+    randomize.id = 'randomAnatomy';
+    randomize.className = 'btn';
+    randomize.textContent = 'Randomize anatomy';
+    randomize.onclick = () => {
+      beforeAnatomy = Object.fromEntries(Object.keys(anatomy).map(field => [field, profile[field]]));
+      const saved = beforeAnatomy;
+      applyAnatomy(randomizeAnatomy(profile), randomize.id);
+      beforeAnatomy = saved;
+      refresh();
+      $('randomAnatomy')?.focus();
+    };
+    const undo = document.createElement('button');
+    undo.id = 'undoAnatomy';
+    undo.className = 'btn';
+    undo.textContent = 'Undo randomize';
+    undo.disabled = !beforeAnatomy;
+    undo.onclick = () => {
+      if (!beforeAnatomy) return;
+      const next = { ...profile, ...beforeAnatomy };
+      beforeAnatomy = null;
+      applyAnatomy(next, 'randomAnatomy');
+    };
+    const reset = document.createElement('button');
+    reset.className = 'btn';
+    reset.textContent = 'Reset anatomy';
+    reset.onclick = () => {
+      const fresh = defaults(profile.species);
+      beforeAnatomy = null;
+      applyAnatomy({ ...profile, ...Object.fromEntries(Object.keys(anatomy).map(field => [field, fresh[field]])) }, 'randomAnatomy');
+    };
+    const actions = document.createElement('div');
+    actions.className = 'shape-actions';
+    actions.append(randomize, undo, reset);
+    settingsTab.append(actions);
+    linkedInputs.clear();
+    let group = null;
+    for (const [field, spec] of Object.entries(anatomy)) {
+      if (!anatomyShows(field, profile)) continue;
+      if (spec.group !== group) {
+        group = spec.group;
+        const details = document.createElement('details');
+        details.className = 'anatomy-group';
+        details.open = openGroups.has(group);
+        const name = group;
+        details.addEventListener('toggle', () => { if (details.open) openGroups.add(name); else openGroups.delete(name); });
+        const summary = document.createElement('summary');
+        summary.className = 'h';
+        summary.textContent = group;
+        const body = document.createElement('div');
+        body.className = 'anatomy-body';
+        details.append(summary, body);
+        settingsTab.append(details);
+        host = body;
+      }
+      if (spec.type === 'choice') anatomyChoice(field, spec);
+      else if (spec.type === 'toggle') anatomyToggle(field, spec);
+      else anatomySlider(field, spec);
+      if (field === 'handR') host.append(Object.assign(document.createElement('div'), { className: 'shape-actions' }));
+      if (field === 'fingersR') {
+        const left = document.createElement('button'), right = document.createElement('button');
+        left.className = right.className = 'btn';
+        left.textContent = 'Copy left arm to right';
+        right.textContent = 'Copy right arm to left';
+        left.onclick = () => copyArm('L', 'R');
+        right.onclick = () => copyArm('R', 'L');
+        const row = document.createElement('div');
+        row.className = 'shape-actions';
+        row.append(left, right);
+        host.append(row);
+      }
+    }
+    host = settingsTab;
   }
 
   function color(field, text) {
@@ -452,7 +626,15 @@
     $(focusId)?.focus();
   }
 
-  function refresh() {
+  // Rebuilds the side panel; keeps the scroll position and the focused control.
+  function refresh(focusField) {
+    const scroll = settingsTab.scrollTop;
+    renderTab();
+    settingsTab.scrollTop = scroll;
+    if (focusField) document.getElementById('anat-' + focusField)?.focus({ preventScroll: true });
+  }
+
+  function renderTab() {
     settingsTab.replaceChildren();
     document.querySelectorAll('[data-tab]').forEach(button => {
       const active = button.dataset.tab === tab;
@@ -485,6 +667,7 @@
       reset.textContent = 'Reset to species defaults';
       reset.addEventListener('click', () => switchProfile(defaults(profile.species)));
       settingsTab.append(reset);
+      if (s.biped) anatomyControls(s);
     } else if (tab === 'shape') {
       const reset = document.createElement('button');
       reset.className = 'btn';
@@ -520,7 +703,7 @@
       settingsTab.append(actions);
       let group;
       for (const [field, range] of Object.entries(ranges)) {
-        if (!applies(field, s) || (field === 'features' && !profile.featuresVisible)) continue;
+        if (!applies(field, s, profile) || (field === 'features' && !profile.featuresVisible)) continue;
         if (range[3] !== group) heading(group = range[3]);
         slider(field, range);
       }

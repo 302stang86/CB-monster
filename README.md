@@ -54,3 +54,15 @@ Upright creatures use the same skeleton and bone names as
 [Character Studio](https://github.com/302stang86/CB-human), so a game can drive
 both the same way. Their 43 motions come from the Universal Animation Library by
 Quaternius (CC0, https://quaternius.com).
+
+## Upright anatomy controls
+
+Upright species have an Anatomy section in the Species tab, split into collapsible groups. Randomize, Undo and Reset sit at the top. Every setting is saved in the profile JSON, and older profiles load with the species defaults.
+
+- Arms: two (2), four (4) or six (6) arms. Left and right arms have their own style (Humanoid, Spindly, Tentacle, Scythe), length, width, hand size and finger count. Link left/right mirrors the two sides, and Copy buttons move one side's settings to the other. Extra arm pairs have their own style, scale, spread and spacing.
+- Hands and feet: zero (0) to five (5) fingers per hand, optional thumb, finger length, claw length, zero (0) to six (6) toes, toe length, and hoof or toed feet.
+- Head and face: head shape (Elongated, Dome, Bulb), zero (0) to eight (8) eyes in several layouts, eye spread and height, pupil shape, glowing eyes, and ear style (None, Pointed, Leaf, Round, Long drooping, Folded) with ear height.
+- Spikes and plates: spine spikes with three ranges, shoulder blade, shoulder top and elbow spikes, spike or plate style, and sweep.
+- Tail: species default, none, lizard, thin whip or furry.
+
+Extra arms and tentacles move through the baked clips, so they animate in the viewer and in exported GLB files. They are not driven by a separate runtime rig.
