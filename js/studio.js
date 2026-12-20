@@ -812,7 +812,13 @@
     $('playBtn').textContent = 'Play';
     mixer.stopAllAction();
     action = null;
+    // The skeleton's rest matrices were taken at scale 1, so the pose is restored at scale 1 and then scaled back.
+    // Doing it at another size squashes or stretches the bones and leaves them that way after the clip returns.
+    const size = model.root.scale.clone();
+    model.root.scale.set(1, 1, 1);
+    model.root.updateMatrixWorld(true);
     model.root.traverse(object => { if (object.isSkinnedMesh) object.skeleton.pose(); });
+    model.root.scale.copy(size);
     model.root.updateMatrixWorld(true);
     for (const id of ['clipSel', 'playBtn', 'stopBtn', 'scrub']) $(id).disabled = true;
     $('timeLbl').textContent = 'Paint pose';
