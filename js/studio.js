@@ -48,6 +48,8 @@
       if (typeof source[field] === 'boolean') next[field] = source[field];
     }
     next.featuresVisible = source.featuresVisible !== false;
+    const layer = s.biped && CreaturePaint.sanitize(source.paint);
+    if (layer) next.paint = layer;
     return next;
   }
 
@@ -206,6 +208,7 @@
   const clipSelect = $('clipSel');
   const scrub = $('scrub');
   function chooseClip(name, time = 0) {
+    if (paintMode) { enterBindPose(); return; }
     const clip = model.clips.find(item => item.name === name) || model.clips.find(item => /idle/i.test(item.name)) || model.clips[0];
     mixer.stopAllAction();
     action = clip ? mixer.clipAction(clip) : null;
@@ -652,6 +655,7 @@
 
   function renderTab() {
     settingsTab.replaceChildren();
+    syncPaintMode(tab === 'paint' && !imported && Boolean(species[profile.species]?.biped));
     document.querySelectorAll('[data-tab]').forEach(button => {
       const active = button.dataset.tab === tab;
       button.classList.toggle('active', active);
@@ -684,6 +688,14 @@
       reset.addEventListener('click', () => switchProfile(defaults(profile.species)));
       settingsTab.append(reset);
       if (s.biped) anatomyControls(s);
+    } else if (tab === 'paint') {
+      if (s.biped) paintControls();
+      else {
+        const note = document.createElement('p');
+        note.className = 'note';
+        note.textContent = 'The paint brush works on upright species. Pick one in the Species tab.';
+        settingsTab.append(note);
+      }
     } else if (tab === 'shape') {
       const reset = document.createElement('button');
       reset.className = 'btn';
@@ -771,6 +783,191 @@
     anchor.download = stem + '.' + extension;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
+
+  // Paint tab: soft brush strokes kept as their own layer over the base colors.
+  const brush = { color: '#c0392b', size: 0.045, soft: 0.7, opacity: 1, mirror: true, erase: false };
+  let paintMode = false, stroke = null;
+  const paintUi = {};
+  const ringMaterial = opacity => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const brushRings = [0, 1].map(() => {
+    const group = new THREE.Group(), outer = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64), ringMaterial(0.9)),
+      inner = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 48), ringMaterial(0.45));
+    outer.renderOrder = inner.renderOrder = 20;
+    group.add(outer, inner);
+    group.userData.inner = inner;
+    group.visible = false;
+    scene.add(group);
+    return group;
+  });
+  const hideRings = () => brushRings.forEach(ring => { ring.visible = false; });
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+
+  function enterBindPose() {
+    playing = false;
+    $('playBtn').textContent = 'Play';
+    mixer.stopAllAction();
+    action = null;
+    model.root.traverse(object => { if (object.isSkinnedMesh) object.skeleton.pose(); });
+    model.root.updateMatrixWorld(true);
+    for (const id of ['clipSel', 'playBtn', 'stopBtn', 'scrub']) $(id).disabled = true;
+    $('timeLbl').textContent = 'Paint pose';
+  }
+
+  function syncPaintMode(want) {
+    if (want === paintMode) return;
+    paintMode = want;
+    if (!model) return;
+    if (want) enterBindPose();
+    else {
+      hideRings();
+      stroke = null;
+      renderer.domElement.style.cursor = '';
+      chooseClip(clipSelect.value, seconds);
+    }
+  }
+
+  // The painted point and surface normal in body space (the model's own units).
+  function pickSurface(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(CreaturePaint.targets(model.root), false)[0];
+    if (!hit) return null;
+    return { p: model.root.worldToLocal(hit.point.clone()), n: hit.face.normal.clone().normalize() };
+  }
+
+  function placeRings(hit) {
+    const mirrored = brush.mirror && Math.abs(hit.p.x) > brush.size / model.root.scale.x * 0.25;
+    [[hit, true], [{ p: hit.p.clone().setX(-hit.p.x), n: hit.n.clone().setX(-hit.n.x) }, mirrored]].forEach(([spot, shown], i) => {
+      const ring = brushRings[i];
+      ring.visible = shown;
+      if (!shown) return;
+      ring.position.copy(model.root.localToWorld(spot.p.clone().addScaledVector(spot.n, 0.002)));
+      ring.quaternion.setFromUnitVectors(zAxis, spot.n);
+      ring.scale.setScalar(brush.size);
+      ring.userData.inner.scale.setScalar(Math.max(0.02, 1 - brush.soft));
+    });
+  }
+
+  const paintLayer = () => profile.paint || (profile.paint = { stamps: [], strokes: [] });
+  function addStamp(p, n) {
+    const layer = paintLayer(), radius = brush.size / model.root.scale.x, r4 = v => Math.round(v * 1e4) / 1e4, r2 = v => Math.round(v * 100) / 100;
+    const make = sign => [r4(p.x * sign), r4(p.y), r4(p.z), r2(n.x * sign), r2(n.y), r2(n.z), r4(radius), brush.soft, brush.opacity, brush.color, brush.erase ? 1 : 0];
+    const list = [make(1)];
+    if (brush.mirror && Math.abs(p.x) > radius * 0.25) list.push(make(-1));
+    for (const stamp of list) {
+      if (layer.stamps.length >= CreaturePaint.MAX_STAMPS) { toast('Paint limit reached. Clear some paint to keep going.'); return; }
+      layer.stamps.push(stamp);
+      CreaturePaint.stampAll(model.root, stamp);
+      stroke.count++;
+    }
+  }
+
+  // Stamps are spaced along the drag, so fast strokes stay continuous.
+  function dab(hit) {
+    const step = Math.max(brush.size / model.root.scale.x * 0.18, 0.0004), last = stroke.last;
+    if (!last) { addStamp(hit.p, hit.n); stroke.last = hit; return; }
+    const direction = hit.p.clone().sub(last.p), distance = direction.length();
+    if (distance < step) return;
+    const count = Math.min(200, Math.floor(distance / step));
+    for (let i = 1; i <= count; i++) {
+      const t = i * step / distance;
+      addStamp(last.p.clone().addScaledVector(direction, t), last.n.clone().lerp(hit.n, t).normalize());
+    }
+    stroke.last = { p: last.p.clone().addScaledVector(direction, count * step / distance), n: hit.n };
+  }
+
+  function syncPaintButtons() {
+    if (!paintUi.undo) return;
+    paintUi.undo.disabled = !profile.paint?.strokes.length;
+    paintUi.clear.disabled = !profile.paint?.stamps.length;
+    paintUi.count.textContent = (profile.paint?.strokes.length || 0) + ' strokes';
+  }
+  function undoStroke() {
+    const layer = profile.paint;
+    if (!layer?.strokes.length) return;
+    layer.stamps.length -= layer.strokes.pop();
+    CreaturePaint.replay(model.root, layer.stamps);
+    remember();
+    syncPaintButtons();
+  }
+  function clearPaint() {
+    delete profile.paint;
+    CreaturePaint.replay(model.root, []);
+    remember();
+    syncPaintButtons();
+  }
+
+  // Capture phase: a drag that starts on the creature paints, and the orbit controls never see it.
+  viewport.addEventListener('pointerdown', event => {
+    if (!paintMode || event.button !== 0 || event.target !== renderer.domElement) return;
+    const hit = pickSurface(event);
+    if (!hit) return;
+    event.stopPropagation();
+    event.preventDefault();
+    renderer.domElement.setPointerCapture(event.pointerId);
+    stroke = { count: 0, last: null };
+    dab(hit);
+    placeRings(hit);
+  }, true);
+  renderer.domElement.addEventListener('pointermove', event => {
+    if (!paintMode) return;
+    const hit = pickSurface(event);
+    renderer.domElement.style.cursor = hit ? 'crosshair' : '';
+    if (!hit) { hideRings(); if (stroke) stroke.last = null; return; }
+    placeRings(hit);
+    if (stroke) dab(hit);
+  });
+  const endStroke = () => {
+    if (!stroke) return;
+    if (stroke.count) { paintLayer().strokes.push(stroke.count); remember(); }
+    stroke = null;
+    syncPaintButtons();
+  };
+  renderer.domElement.addEventListener('pointerup', endStroke);
+  renderer.domElement.addEventListener('pointercancel', endStroke);
+  renderer.domElement.addEventListener('pointerleave', () => { if (!stroke) hideRings(); });
+
+  function paintControls() {
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = 'Drag on the creature to paint. Drag on the background to orbit. Paint sits on top of the base colors, so skin and outfit colors can still change. The pose resets while you paint.';
+    settingsTab.append(note);
+    const color = Object.assign(document.createElement('input'), { type: 'color', value: brush.color, id: 'paintColor' });
+    color.addEventListener('input', () => { brush.color = color.value; if (brush.erase) { brush.erase = false; paintUi.erase.checked = false; } });
+    control('Paint color', color);
+    const range = (id, label, min, max, step, key, show, scale = 1) => {
+      const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: brush[key] / scale, id });
+      const out = document.createElement('b');
+      out.textContent = show(brush[key]);
+      input.addEventListener('input', () => { brush[key] = Number(input.value) * scale; out.textContent = show(brush[key]); });
+      control(label, input, out);
+    };
+    range('paintSize', 'Brush radius', 0.015, 0.15, 0.005, 'size', v => (v * 39.37).toFixed(1) + ' in');
+    range('paintSoft', 'Edge softness', 0, 100, 1, 'soft', v => Math.round(v * 100) + '%', 0.01);
+    range('paintOpacity', 'Opacity', 5, 100, 1, 'opacity', v => Math.round(v * 100) + '%', 0.01);
+    const toggle = (id, label, key) => {
+      const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked: brush[key], id });
+      input.addEventListener('change', () => { brush[key] = input.checked; });
+      control(label, input);
+      return input;
+    };
+    toggle('paintMirror', 'Mirror (X-axis symmetry)', 'mirror');
+    paintUi.erase = toggle('paintErase', 'Eraser', 'erase');
+    const actions = document.createElement('div');
+    actions.className = 'shape-actions';
+    paintUi.undo = Object.assign(document.createElement('button'), { className: 'btn', id: 'paintUndo', textContent: 'Undo stroke' });
+    paintUi.clear = Object.assign(document.createElement('button'), { className: 'btn', id: 'paintClear', textContent: 'Clear all paint' });
+    paintUi.count = document.createElement('p');
+    paintUi.count.className = 'note';
+    paintUi.undo.onclick = undoStroke;
+    paintUi.clear.onclick = clearPaint;
+    actions.append(paintUi.undo, paintUi.clear);
+    settingsTab.append(actions, paintUi.count);
+    syncPaintButtons();
   }
 
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {

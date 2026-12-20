@@ -438,6 +438,7 @@ window.CreatureModels = (() => {
   function skin(root, material, geometry, bones) {
     const mesh = new THREE.SkinnedMesh(geometry, material);
     mesh.name = 'Body';
+    mesh.userData.paintable = true;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
@@ -587,6 +588,7 @@ window.CreatureModels = (() => {
     const body = joint(root, 'BodyMotion', 0, 0, 0);
     const m = materials(profile, s);
     const rig = s.biped ? biped(root, body, profile, s, m) : quadruped(root, body, profile, s, m);
+    if (s.biped) CreaturePaint.attach(root, profile.paint);
     root.scale.setScalar(profile.scale);
     return { root, clips: animations(body, rig, s) };
   }

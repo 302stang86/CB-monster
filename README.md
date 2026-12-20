@@ -69,3 +69,12 @@ Upright species have an Anatomy section in the Species tab, split into collapsib
 - Tail: species default, none, lizard, thin whip or furry.
 
 Extra arms and tentacles move through the baked clips, so they animate in the viewer and in exported GLB files. They are not driven by a separate runtime rig.
+
+## Paint tab
+
+Upright species have a Paint tab with a 3D brush. Drag on the creature to paint, and drag on the background to orbit. A ring on the surface shows the brush radius and edge softness. While you paint, the creature holds its rest pose.
+
+- Controls: paint color, brush radius, edge softness, opacity, Mirror (X-axis symmetry), Eraser, Undo stroke and Clear all paint.
+- Strokes are stored as soft round stamps in body space and blended over the base colors. Changing the base, accent or other colors never loses the paint, and the paint is rebuilt whenever the shape changes.
+- The layer is saved with the profile (browser storage and Save JSON). Export GLB bakes it into the vertex colors.
+- The body has no UV map, so paint is stored per vertex and there is no PNG texture. Fine detail is limited by mesh density, so use a brush radius of about 0.6 in (0.015 m) or larger.
